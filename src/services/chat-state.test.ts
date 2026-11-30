@@ -48,6 +48,20 @@ describe('conversation state', () => {
     expect(state).toEqual(initialChatState)
   })
 
+  it('shows an empty-reply retry note without keeping it in the answer', () => {
+    let state = chatReducer(initialChatState, { type: 'send', id: 'u1', question: 'Summarize this page', createdAt: 1 })
+    state = chatReducer(state, { type: 'assistant-start', id: 'a1', createdAt: 2 })
+    state = chatReducer(state, { type: 'status-note', id: 'a1', note: 'The first reply was empty. Trying once more.' })
+    expect(state.messages[1]).toMatchObject({
+      content: '',
+      status: 'streaming',
+      statusNote: 'The first reply was empty. Trying once more.',
+    })
+    state = chatReducer(state, { type: 'delta', id: 'a1', text: 'A short summary.' })
+    expect(state.messages[1]?.content).toBe('A short summary.')
+    expect(state.messages[1]?.statusNote).toBeUndefined()
+  })
+
   it('keeps a stopped partial answer retryable and ignores hydrate while a chat exists', () => {
     let state = chatReducer(initialChatState, { type: 'send', id: 'u1', question: 'Hi', createdAt: 1 })
     state = chatReducer(state, { type: 'assistant-start', id: 'a1', createdAt: 2 })

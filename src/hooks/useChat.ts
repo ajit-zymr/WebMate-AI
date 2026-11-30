@@ -14,6 +14,12 @@ import { questionLooksLikeKey } from '../utils/text-utils'
 const EMPTY_PAGE: PageAccess = { state: 'unknown', url: '', title: '', hostname: '', message: '' }
 const MODEL_REFRESH_MS = 60 * 60 * 1000
 
+function abortError(): Error {
+  const error = new Error('Aborted')
+  error.name = 'AbortError'
+  return error
+}
+
 export function useChat(options: {
   settings: Settings
   loaded: boolean
@@ -173,17 +179,34 @@ export function useChat(options: {
       if (!current()) return
       dispatch({ type: 'tag-last-user', pageHostname: snapshot.hostname, pageUrl: snapshot.url })
 
-      const content = await requestChatCompletion({
-        apiKey,
-        model,
-        messages: buildConversationMessages({ snapshot, question, history }),
-        catalog,
-        signal: controller.signal,
-        onDelta: (text) => {
-          if (current()) dispatch({ type: 'delta', id: assistantId, text })
-        },
-      })
+      const prompt = buildConversationMessages({ snapshot, question, history })
+      let content = ''
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (!current()) return
+        if (controller.signal.aborted) throw abortError()
+        content = await requestChatCompletion({
+          apiKey,
+          model,
+          messages: prompt,
+          catalog,
+          signal: controller.signal,
+          onDelta: (text) => {
+            if (current()) dispatch({ type: 'delta', id: assistantId, text })
+          },
+        })
+        if (!current()) return
+        if (controller.signal.aborted) throw abortError()
+        if (content.trim()) break
+        if (attempt === 0) {
+          dispatch({
+            type: 'status-note',
+            id: assistantId,
+            note: 'The first reply was empty. Trying once more.',
+          })
+        }
+      }
       if (!current()) return
+      if (controller.signal.aborted) throw abortError()
       if (!content.trim()) {
         throw new AppRequestError(createAppError('BAD_RESPONSE', 'The free model returned an empty answer. Try again.'))
       }
