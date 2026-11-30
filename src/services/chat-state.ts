@@ -28,6 +28,7 @@ export type ChatAction =
   | { type: 'prepare-retry' }
   | { type: 'assistant-start'; id: string; createdAt: number }
   | { type: 'delta'; id: string; text: string }
+  | { type: 'status-note'; id: string; note: string }
   | { type: 'complete'; id: string; sources?: AnswerSources; notices?: string[] }
   | { type: 'fail'; id: string; error: AppError }
   | { type: 'stop'; id: string; notices?: string[] }
@@ -98,6 +99,16 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages: updateMessage(state.messages, action.id, (message) => ({
           ...message,
           content: message.content + action.text,
+          statusNote: undefined,
+        })),
+      }
+    case 'status-note':
+      return {
+        ...state,
+        messages: updateMessage(state.messages, action.id, (message) => ({
+          ...message,
+          content: '',
+          statusNote: action.note,
         })),
       }
     case 'complete':
@@ -114,6 +125,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           errorCode: undefined,
           errorMessage: undefined,
           retryable: false,
+          statusNote: undefined,
         })),
       }
     case 'fail': {
@@ -124,6 +136,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         errorCode: action.error.code,
         errorMessage: action.error.message,
         retryable: action.error.retryable,
+        statusNote: undefined,
       })
       return {
         ...state,
@@ -152,6 +165,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           status: 'stopped',
           notices: action.notices,
           retryable: true,
+          statusNote: undefined,
         })),
       }
     case 'hydrate':

@@ -103,7 +103,7 @@ function MessageBubble({
         {message.status === 'streaming' && !message.content ? (
           <p className="flex items-center gap-2 text-zinc-500">
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            Working…
+            {message.statusNote || 'Working…'}
           </p>
         ) : (
           <AssistantMarkdown text={message.content} allowed={allowed} onOpen={(url) => onOpenUrl(url, allowed)} />

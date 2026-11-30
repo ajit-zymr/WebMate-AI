@@ -104,6 +104,7 @@ export interface ChatMessage {
   retryable?: boolean
   sources?: AnswerSources
   notices?: string[]
+  statusNote?: string
   pageHostname?: string
   pageUrl?: string
 }
